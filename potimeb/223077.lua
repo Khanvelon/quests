@@ -415,15 +415,19 @@ function SetInstanceGlobals()
 end
 
 function SavePlayerInstance(client)
-	-- Preserve long-lived character bindings; entry checks use the saved loot
-	-- deadlines, so early participants cannot evade a later boss's lockout.
-	eq.target_global("time_instance", tostring(zoneInstanceID), "D30", 0, client:CharacterID(), 0);
-	eq.target_global("time_instance_guild", tostring(eq.get_zone_guild_id()), "D30", 0, client:CharacterID(), 0);
-	-- Clear a previous generation when legitimately joining a legacy timeline.
-	eq.target_global("time_instance_generation", zoneInstanceGeneration or "0", "D30", 0, client:CharacterID(), 0);
-	if ( zoneInstanceGeneration ) then
-		-- Keep the identity at least as long as the most recent character pointer.
-		eq.set_global("time_generation_"..zoneInstanceID, zoneInstanceGeneration, 2, "D30");
+	-- An invader of this guild's open PvP window keeps their own saved timeline. Nothing is written to their
+	-- character, so the host's timeline never replaces theirs and their own guild's Time is not blocked.
+	if ( not client:IsGuildPVPInvader() ) then
+		-- Preserve long-lived character bindings; entry checks use the saved loot
+		-- deadlines, so early participants cannot evade a later boss's lockout.
+		eq.target_global("time_instance", tostring(zoneInstanceID), "D30", 0, client:CharacterID(), 0);
+		eq.target_global("time_instance_guild", tostring(eq.get_zone_guild_id()), "D30", 0, client:CharacterID(), 0);
+		-- Clear a previous generation when legitimately joining a legacy timeline.
+		eq.target_global("time_instance_generation", zoneInstanceGeneration or "0", "D30", 0, client:CharacterID(), 0);
+		if ( zoneInstanceGeneration ) then
+			-- Keep the identity at least as long as the most recent character pointer.
+			eq.set_global("time_generation_"..zoneInstanceID, zoneInstanceGeneration, 2, "D30");
+		end
 	end
 
 	-- set zoned-in-from-dial flag to false.  doing this at same time we save player

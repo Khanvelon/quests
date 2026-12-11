@@ -75,6 +75,11 @@ function event_click_door(e)
 		if ( qglobals.time_instance ) then
 			instanceID = tonumber(qglobals.time_instance) or 0;
 		end
+		-- An invader of this guild's open PvP window follows the host's timeline for the visit only. Their own saved
+		-- timeline is neither consulted nor changed, so it can neither turn them away nor be overwritten.
+		if ( e.self:IsGuildPVPInvader() ) then
+			instanceID = 0;
+		end
 		local currentGuildID = eq.get_zone_guild_id();
 		local timelineGlobals = eq.get_qglobals(POTIMEB_CONTROLLER_TYPE, 223);
 		if ( instanceID > 0 ) then
