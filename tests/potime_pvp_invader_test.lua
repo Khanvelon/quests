@@ -67,7 +67,7 @@ local function make_client(charID, opts)
 		return { valid = true, RaidCount = function() return 10 end, GetID = function() return 77 end };
 	end
 	function c:Message(color, text) self.messages[#self.messages + 1] = text end
-	function c:IsGuildPVPInvader() return self.invader end
+	if not opts.legacyServer then function c:IsGuildPVPInvader() return self.invader end end
 	return c;
 end
 
@@ -102,6 +102,15 @@ do
 	check(#invader.messages == 0, "an invader must not be refused at the dial");
 	check(#eq.signals == 1, "an invader's dial click must reach the Time A controller");
 	check(eq.signals[1][4] == "302;2;77;0", "an invader must enter with no saved timeline, got "..tostring(eq.signals[1] and eq.signals[1][4]));
+end
+
+-- Scripts deployed before the server build (the client has no IsGuildPVPInvader call): Time behaves exactly as before.
+do
+	local eq = make_eq(HOST_GUILD, ownTimeline);
+	local env = load_script("potimea/player.lua", eq);
+	local legacy = make_client(305, { globals = ownGlobals, legacyServer = true });
+	click_dial(env, legacy);
+	check(#eq.signals == 0 and legacy.messages[1] ~= nil, "without the server call, a foreign live timeline is refused exactly as before");
 end
 
 -- An invader with no saved timeline at all behaves the same.
@@ -152,6 +161,14 @@ do
 	check(names.time_instance ~= nil and names.time_instance_guild == tostring(HOST_GUILD) and names.time_instance_generation ~= nil,
 		"a host member's binding must name the host guild");
 	check(#eq.setGlobals == 1, "a host member must still refresh the timeline's generation record");
+end
+
+-- Scripts deployed before the server build: the controller binds everyone exactly as before.
+do
+	local env, eq = new_controller();
+	local legacy = make_client(405, { legacyServer = true });
+	env.SavePlayerInstance(legacy);
+	check(#eq.targetGlobals == 3 and #eq.setGlobals == 1, "without the server call, binding is unchanged");
 end
 
 print("potime pvp invader checks passed: "..checks);

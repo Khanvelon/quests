@@ -414,10 +414,18 @@ function SetInstanceGlobals()
 	end
 end
 
+-- True only for a visitor in a guild's open PvP window (see Client:IsGuildPVPInvader() in the server). Safe on a
+-- server build without that call: the error is caught and the player is treated as not an invader, so Time behaves
+-- exactly as before until the server supports PvP windows.
+local function IsPVPInvader(client)
+	local ok, invader = pcall(function() return client:IsGuildPVPInvader() end);
+	return ok and invader == true;
+end
+
 function SavePlayerInstance(client)
 	-- An invader of this guild's open PvP window keeps their own saved timeline. Nothing is written to their
 	-- character, so the host's timeline never replaces theirs and their own guild's Time is not blocked.
-	if ( not client:IsGuildPVPInvader() ) then
+	if ( not IsPVPInvader(client) ) then
 		-- Preserve long-lived character bindings; entry checks use the saved loot
 		-- deadlines, so early participants cannot evade a later boss's lockout.
 		eq.target_global("time_instance", tostring(zoneInstanceID), "D30", 0, client:CharacterID(), 0);

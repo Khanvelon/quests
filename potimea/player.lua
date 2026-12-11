@@ -5,6 +5,14 @@ local DIALS = { 2, 4, 1, 5, 3 };
 
 local blocks = {};
 
+-- True only for a visitor in a guild's open PvP window (see Client:IsGuildPVPInvader() in the server). Safe on a
+-- server build without that call: the error is caught and the player is treated as not an invader, so Time behaves
+-- exactly as before until the server supports PvP windows.
+local function IsPVPInvader(client)
+	local ok, invader = pcall(function() return client:IsGuildPVPInvader() end);
+	return ok and invader == true;
+end
+
 -- Missing records have expired naturally; partial or malformed records must
 -- not release a character from another guild's still-unknown loot lockouts.
 local function ForeignTimeLockouts(timerData, killData, now)
@@ -77,7 +85,7 @@ function event_click_door(e)
 		end
 		-- An invader of this guild's open PvP window follows the host's timeline for the visit only. Their own saved
 		-- timeline is neither consulted nor changed, so it can neither turn them away nor be overwritten.
-		if ( e.self:IsGuildPVPInvader() ) then
+		if ( IsPVPInvader(e.self) ) then
 			instanceID = 0;
 		end
 		local currentGuildID = eq.get_zone_guild_id();
