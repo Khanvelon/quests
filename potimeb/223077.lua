@@ -422,6 +422,51 @@ local function IsPVPInvader(client)
 	return ok and invader == true;
 end
 
+-- State of this guild instance's PvP window: "none", "challenge", "held" or "claimed" (see the server's
+-- #pvpinstance). Safe on a server build without the call: it reads as "none" and Time behaves exactly as before.
+local function PVPState()
+	local ok, state = pcall(function() return eq.get_guild_pvp_state() end);
+	return ok and state or "none";
+end
+
+local function PVPWinCount()
+	local ok, count = pcall(function() return eq.guild_pvp_win_count() end);
+	return ok and tonumber(count) or 6;
+end
+
+local function PVPClaim()
+	local ok, claimed = pcall(function() return eq.guild_pvp_claim() end);
+	return ok and claimed == true;
+end
+
+-- Phase 1 lanes hold twice as many during a PvP challenge, so a host can always reach invaders who filled a lane first.
+function LaneCap(n)
+	if ( n <= 5 and PVPState() == "challenge" ) then return 36 end
+	return REGION_MAX[n];
+end
+
+-- During a guild's PvP challenge, invaders win the thread of time by completing a Phase 1 trial with enough of them
+-- alive in its lane. Presence decides, not the killing blow, so the host cannot deny the win by stealing the kill.
+function CheckInvaderWin(t)
+	if ( PVPState() ~= "challenge" ) then return end
+	local region = REGIONS[t];
+	if ( not region ) then return end
+	local elist = eq.get_entity_list();
+	local invaders = 0;
+	for _, p in ipairs(validPlayers) do
+		local c = elist:GetClientByCharID(p[1]);
+		if ( c.valid and not c:GetGM() and c:GetHP() > 0 and IsPVPInvader(c) ) then
+			local x, y = c:GetX(), c:GetY();
+			if ( x > region[1] and x < region[2] and y > region[3] and y < region[4] ) then
+				invaders = invaders + 1;
+			end
+		end
+	end
+	if ( invaders >= PVPWinCount() and PVPClaim() ) then
+		eq.zone_emote(15, "The invaders seize the thread of time!");
+	end
+end
+
 function SavePlayerInstance(client)
 	-- An invader of this guild's open PvP window keeps their own saved timeline. Nothing is written to their
 	-- character, so the host's timeline never replaces theirs and their own guild's Time is not blocked.
@@ -584,7 +629,7 @@ function CheckValidPlayers()
 		end
 		
 		for n = 1, 8 do
-			if ( trialClients[n] > REGION_MAX[n] ) then
+			if ( trialClients[n] > LaneCap(n) ) then
 				eq.debug("Too many players detected in trial #"..n);
 				SortValidPlayerList(); -- sorted by zone-in time
 				
@@ -592,7 +637,7 @@ function CheckValidPlayers()
 					charID = validPlayers[i][1];
 					
 					c = elist:GetClientByCharID(charID);
-					if ( c.valid and not bootList[charID] and trialClients[n] > REGION_MAX[n] ) then
+					if ( c.valid and not bootList[charID] and trialClients[n] > LaneCap(n) ) then
 						if ( c:GetX() > REGIONS[n][1] and c:GetX() < REGIONS[n][2] and c:GetY() > REGIONS[n][3] and c:GetY() < REGIONS[n][4] ) then
 							bootList[charID] = true;
 							eq.debug(c:GetName().." booted from trial region "..n);
@@ -1164,6 +1209,7 @@ function SetTrialCompleted(t)
 	if ( zonePhase ~= 1 or not trialStates[t] or trialStates[t] == 2 ) then return end
 	eq.zone_emote(0, EMOTE_STRINGS[2]);
 	trialStates[t] = 2;
+	CheckInvaderWin(t);
 	
 	if ( zonePhase == 1 and 
 	trialStates[1] == 2 and trialStates[2] == 2 and trialStates[3] == 2 and trialStates[4] == 2 and trialStates[5] == 2 ) then

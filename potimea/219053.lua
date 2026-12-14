@@ -2,6 +2,28 @@
 local POTIMEA_CONTROLLER_TYPE = 219053;
 local POTIMEB_CONTROLLER_TYPE = 223077;
 local TIMEB_ZONEID = 223;
+
+-- Guild PvP window helpers (see the server's #pvpinstance). Each is safe on a server build without the call: the error
+-- is caught and Time behaves exactly as before.
+local function IsPVPInvader(client)
+	local ok, invader = pcall(function() return client:IsGuildPVPInvader() end);
+	return ok and invader == true;
+end
+
+local function PVPState()
+	local ok, state = pcall(function() return eq.get_guild_pvp_state() end);
+	return ok and state or "none";
+end
+
+local function PVPPenaltyActive()
+	local ok, active = pcall(function() return eq.guild_pvp_penalty_active() end);
+	return ok and active == true;
+end
+
+-- Phase 1 lanes hold twice as many during a PvP challenge, so a host can always reach invaders who filled a lane first.
+function LaneCap()
+	return PVPState() == "challenge" and 36 or 18;
+end
 local TRIAL_TELEPORTS = {
 	[1] = { -35, 1636, 495, 128 },		-- earth
 	[2] = { -36, 1352, 495, 128 },		-- air
@@ -115,6 +137,12 @@ function event_signal(e)
 			return;
 		end
 
+		-- A guild that lost its thread of time to invaders cannot start a new attempt for a while. Visitors still can.
+		if ( activeRaidID == 0 and activeInstanceID == 0 and activePhase == 0 and PVPPenaltyActive() and not IsPVPInvader(client) ) then
+			client:Message(0, "The thread of time is still unsettled after the invasion.  Your guild cannot start a new attempt yet.");
+			return;
+		end
+
 		if ( activeRaidID == 0 and activeInstanceID == 0 and activePhase == 0 ) then
 			-- TimeB is inactive and not cooling down, relay signal
 			pendingStartData = e.data..";"..charName;
@@ -196,7 +224,7 @@ function event_signal(e)
 				end				
 			end
 			
-			if ( numRaiders >= 90 or (activePhase == 1 and trialRaiders[dialNum] >= 18) or p2reject ) then
+			if ( numRaiders >= 90 or (activePhase == 1 and trialRaiders[dialNum] >= LaneCap()) or p2reject ) then
 				client:Message(0, "The energy has been drained from this portal.  You must wait before you can use it.");
 			else
 				client:Message(0, "The portal glows and the mists of time swirl around you.");
